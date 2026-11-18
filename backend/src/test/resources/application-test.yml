@@ -1,0 +1,21 @@
+# Used by the JUnit integration tests: separate database, separate Redis db, no Kafka traffic.
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:postgresql://localhost:5432/ticketing_test}
+    username: ticketing
+    password: ${TEST_DB_PASSWORD:ticketing}
+  data:
+    redis:
+      host: ${TEST_REDIS_HOST:localhost}
+      database: 1
+  kafka:
+    admin:
+      auto-create: false
+    listener:
+      auto-startup: false
+
+app:
+  outbox-relay-enabled: false   # tests assert on outbox rows directly
+  payment-failure-rate: 0
+  allow-organiser-signup: true   # existing tests register organisers through the public endpoint
+  hold-ttl-seconds: 300

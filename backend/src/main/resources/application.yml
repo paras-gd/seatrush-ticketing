@@ -1,0 +1,60 @@
+server:
+  port: 8080
+  forward-headers-strategy: native
+  shutdown: graceful
+
+spring:
+  application:
+    name: ticketing-platform
+  threads:
+    virtual:
+      enabled: true
+  task:
+    scheduling:
+      pool:
+        size: 4
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/ticketing}
+    username: ${DB_USER:ticketing}
+    password: ${DB_PASSWORD:ticketing}
+    hikari:
+      maximum-pool-size: ${DB_POOL:40}
+      connection-timeout: 10000
+  flyway:
+    enabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: 6379
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+    consumer:
+      auto-offset-reset: earliest
+      enable-auto-commit: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+
+app:
+  jwt-secret: ${JWT_SECRET:change-me-change-me-change-me-change-me-1234}
+  jwt-ttl-minutes: 720
+  hold-ttl-seconds: ${HOLD_TTL_SECONDS:300}
+  max-seats-per-hold: 6
+  rate-limit-per-minute: ${RATE_LIMIT_PER_MINUTE:6000}
+  rate-limit-auth-per-minute: ${RATE_LIMIT_AUTH_PER_MINUTE:3000}
+  admission-batch: ${ADMISSION_BATCH:50}
+  admission-capacity: ${ADMISSION_CAPACITY:100}
+  admission-ttl-seconds: 600
+  payment-failure-rate: ${PAYMENT_FAILURE_RATE:0}
+  # set to a Stripe TEST key (sk_test_...) to use real Stripe test-mode payments instead of the simulator
+  stripe-secret-key: ${STRIPE_SECRET_KEY:}
+  allowed-origins: ${ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
+  # organisers are normally created by an admin; flip this on only for demos
+  allow-organiser-signup: ${ALLOW_ORGANISER_SIGNUP:false}
