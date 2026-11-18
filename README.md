@@ -67,6 +67,13 @@ They cover: 100 users racing for one seat (exactly one wins), overlapping multi-
 declined-card compensation, idempotent replay, simultaneous double-click, key reuse), hold expiry and sweeper, the waiting room,
 Kafka consumers under redelivery, and HTTP security rules end to end.
 
+## Documentation
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) – diagrams: system, booking flow, checkout saga, data model, Kafka topics
+- [`docs/TEST-REPORT.md`](docs/TEST-REPORT.md) – load-test and correctness evidence (1,000 buyers, zero oversold seats)
+- [`docs/DEMO-SCRIPT.md`](docs/DEMO-SCRIPT.md) – 5-minute presentation walkthrough
+
+CI: every push runs the JUnit suite, builds the frontend and builds the Docker images (GitHub Actions).
+
 ## Architecture
 
 ```

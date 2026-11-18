@@ -2,6 +2,10 @@ server:
   port: 8080
   forward-headers-strategy: native
   shutdown: graceful
+  tomcat:
+    # a ticket drop is a flash crowd: allow a deep queue of pending connections instead of Tomcat's default 100
+    accept-count: ${TOMCAT_ACCEPT_COUNT:2000}
+    max-connections: ${TOMCAT_MAX_CONNECTIONS:10000}
 
 spring:
   application:
