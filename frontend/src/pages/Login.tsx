@@ -9,15 +9,20 @@ export default function Login() {
   const nav = useNavigate()
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [name, setName] = useState('')
-  const [email, setEmail] = useState('user@demo.com')
-  const [password, setPassword] = useState('password123')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [role, setRole] = useState('USER')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [organiserSignup, setOrganiserSignup] = useState(false)
+  const [showDemo, setShowDemo] = useState(false)
 
   useEffect(() => {
-    api<{ organiserSignup: boolean }>('/auth/config').then(c => setOrganiserSignup(c.organiserSignup)).catch(() => {})
+    api<{ organiserSignup: boolean; showDemoLogins: boolean }>('/auth/config').then(c => {
+      setOrganiserSignup(c.organiserSignup)
+      setShowDemo(c.showDemoLogins)
+      if (c.showDemoLogins) { setEmail(e => e || 'user@demo.com'); setPassword(p => p || 'password123') }
+    }).catch(() => {})
   }, [])
 
   const submit = async (e: FormEvent) => {
@@ -64,12 +69,12 @@ export default function Login() {
           {mode === 'login' ? 'Create an account' : 'Log in'}
         </a>
       </p>
-      <div className="demo">
+      {showDemo && <div className="demo">
         <span className="muted">Demo accounts:</span>
         <button className="chip" onClick={() => demo('user@demo.com')}>Fan</button>
         <button className="chip" onClick={() => demo('organiser@demo.com')}>Organiser</button>
         <button className="chip" onClick={() => demo('admin@demo.com')}>Admin</button>
-      </div>
+      </div>}
     </div>
   )
 }

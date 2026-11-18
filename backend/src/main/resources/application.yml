@@ -62,3 +62,8 @@ app:
   allowed-origins: ${ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
   # organisers are normally created by an admin; flip this on only for demos
   allow-organiser-signup: ${ALLOW_ORGANISER_SIGNUP:false}
+  # demo accounts (admin/organiser/user/buyer @demo.com) are created on first start with this password
+  seed-demo-data: ${SEED_DEMO_DATA:true}
+  demo-password: ${DEMO_PASSWORD:password123}
+  # shows one-click demo logins on the login page - local development only
+  show-demo-logins: ${SHOW_DEMO_LOGINS:true}

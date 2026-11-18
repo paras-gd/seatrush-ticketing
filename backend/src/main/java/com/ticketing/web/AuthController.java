@@ -33,7 +33,7 @@ public class AuthController {
     /** Lets the UI know which sign-up options to show. */
     @GetMapping("/auth/config")
     public Map<String, Object> config() {
-        return Map.of("organiserSignup", props.allowOrganiserSignup());
+        return Map.of("organiserSignup", props.allowOrganiserSignup(), "showDemoLogins", props.showDemoLogins());
     }
 
     @PostMapping("/auth/register")

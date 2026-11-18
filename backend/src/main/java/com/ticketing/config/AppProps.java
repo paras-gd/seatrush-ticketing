@@ -16,7 +16,10 @@ public record AppProps(
         double paymentFailureRate,
         String stripeSecretKey,
         String allowedOrigins,
-        boolean allowOrganiserSignup) {
+        boolean allowOrganiserSignup,
+        String demoPassword,
+        boolean showDemoLogins,
+        boolean seedDemoData) {
 
     public boolean stripeEnabled() {
         return stripeSecretKey != null && !stripeSecretKey.isBlank();

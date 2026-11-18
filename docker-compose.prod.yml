@@ -1,0 +1,64 @@
+# Production overrides. Run on the server with:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Differences from local development:
+#   - only Caddy (80/443) is reachable from the internet; database, Redis, Kafka and the API stay private
+#   - automatic HTTPS (Let's Encrypt) for $DOMAIN
+#   - required secrets: startup fails with a clear message if they are missing from .env
+#   - demo logins hidden, tighter rate limits, services restart automatically, memory caps for a 4 GB server
+
+services:
+  postgres:
+    restart: unless-stopped
+    ports: !reset []
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+
+  redis:
+    restart: unless-stopped
+    ports: !reset []
+
+  kafka:
+    restart: unless-stopped
+    mem_limit: 900m
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms512m -Xmx512m"
+
+  backend:
+    restart: unless-stopped
+    ports: !reset []
+    mem_limit: 1100m
+    environment:
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (openssl rand -hex 48)}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?set DEMO_PASSWORD in .env}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+      SHOW_DEMO_LOGINS: "false"
+      ALLOW_ORGANISER_SIGNUP: "false"
+      ALLOWED_ORIGINS: https://${DOMAIN:?set DOMAIN in .env}
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-1200}
+      RATE_LIMIT_AUTH_PER_MINUTE: ${RATE_LIMIT_AUTH_PER_MINUTE:-600}
+      DB_POOL: "30"
+
+  frontend:
+    restart: unless-stopped
+    ports: !reset []
+    expose: ["80"]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [frontend]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

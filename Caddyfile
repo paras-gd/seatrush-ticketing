@@ -1,0 +1,9 @@
+# HTTPS reverse proxy used by docker-compose.prod.yml.
+# Caddy obtains and renews a Let's Encrypt certificate for $DOMAIN automatically.
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy frontend:80 {
+		# keep Server-Sent Events (live seat updates) flowing instead of buffering them
+		flush_interval -1
+	}
+}

@@ -24,8 +24,11 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final EventService events;
     private final HoldService holds;
     private final CheckoutService checkout;
+    private final AppProps props;
 
-    public DemoDataSeeder(JdbcTemplate jdbc, AuthService auth, EventService events, HoldService holds, CheckoutService checkout) {
+    public DemoDataSeeder(JdbcTemplate jdbc, AuthService auth, EventService events, HoldService holds,
+                          CheckoutService checkout, AppProps props) {
+        this.props = props;
         this.jdbc = jdbc;
         this.auth = auth;
         this.events = events;
@@ -39,12 +42,14 @@ public class DemoDataSeeder implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
+        if (!props.seedDemoData()) return;
         Integer n = jdbc.queryForObject("select count(*) from users", Integer.class);
         if (n != null && n > 0) return;
-        auth.create("admin@demo.com", "password123", "Admin", "ADMIN");
-        UUID orgId = idOf(auth.create("organiser@demo.com", "password123", "Olivia Organiser", "ORGANISER"));
-        auth.create("user@demo.com", "password123", "Uma User", "USER");
-        UUID buyer = idOf(auth.create("buyer@demo.com", "password123", "Bob Buyer", "USER"));
+        String pw = props.demoPassword();
+        auth.create("admin@demo.com", pw, "Admin", "ADMIN");
+        UUID orgId = idOf(auth.create("organiser@demo.com", pw, "Olivia Organiser", "ORGANISER"));
+        auth.create("user@demo.com", pw, "Uma User", "USER");
+        UUID buyer = idOf(auth.create("buyer@demo.com", pw, "Bob Buyer", "USER"));
         OffsetDateTime now = OffsetDateTime.now();
 
         events.create(orgId, new EventService.CreateEvent("Neon Nights Live", "Aurora Arena, Mumbai",
@@ -61,6 +66,6 @@ public class DemoDataSeeder implements ApplicationRunner {
         UUID hold = (UUID) holds.create(buyer, gala, seats).get("id");
         checkout.checkout(buyer, hold, "seed-" + UUID.randomUUID(), "tok_visa");
 
-        log.info("Seeded demo data. Accounts: admin@demo.com / organiser@demo.com / user@demo.com / buyer@demo.com (password: password123)");
+        log.info("Seeded demo data. Accounts: admin@demo.com / organiser@demo.com / user@demo.com / buyer@demo.com (password from DEMO_PASSWORD)");
     }
 }
