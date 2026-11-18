@@ -67,6 +67,9 @@ services:
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173}
       ALLOW_ORGANISER_SIGNUP: ${ALLOW_ORGANISER_SIGNUP:-false}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-password123}
+      SHOW_DEMO_LOGINS: ${SHOW_DEMO_LOGINS:-true}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
     ports: ["8080:8080"]
 
   # Run with:  docker compose --profile test run --rm backend-tests

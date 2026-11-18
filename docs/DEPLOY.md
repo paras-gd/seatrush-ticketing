@@ -1,4 +1,48 @@
-# Deploying SeatRush to a server (live URL)
+# Deploying SeatRush (live URL)
+
+## Which route? (free options first)
+
+| Option | Cost | Always on? | Effort | Catch |
+|---|---|---|---|---|
+| **A. Your laptop + a free tunnel** (Cloudflare quick tunnel) | Free, no account | Only while your PC is on and the tunnel runs | ~5 min | Random URL each run; quick tunnels may not stream live updates (the UI then falls back to refreshing every 10-15 s) |
+| **B. Oracle Cloud "Always Free" VM** | Free forever | Yes | ~45 min | Needs a credit/debit card for identity check (not charged); popular regions often say "out of capacity" - retry later or try another region |
+| **C. Student credits** (Azure for Students / DigitalOcean via GitHub Student Pack) | Free while credits last | Yes | ~30 min | Credit runs out after a few months; confirm the current offer with your college email |
+| D. Paid small VM | ~US$10-25/month | Yes | ~30 min | Costs money |
+
+Recommendation: use **A** for presentation day (zero cost, zero signup) and **B or C** if you need it online all the time.
+Options B-D all follow the "server" steps below; only the machine you rent differs.
+
+## Option A - run on your laptop and share a public link
+
+1. In `.env` set a real demo password and hide the one-click logins (the site will be public!):
+   ```
+   DEMO_PASSWORD=<something strong>
+   SHOW_DEMO_LOGINS=false
+   ```
+2. Recreate the database so the demo accounts get that password, then start:
+   ```bash
+   docker compose down -v
+   docker compose up -d --build
+   ```
+3. Install `cloudflared` (https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) and run:
+   ```bash
+   cloudflared tunnel --url http://localhost:3000
+   ```
+   It prints a `https://<random-words>.trycloudflare.com` address. Anyone with the link can use your app while this window stays open.
+4. Stop sharing: close the tunnel window (Ctrl+C). Only the web app (port 3000) is exposed, never the database or API ports.
+
+## Option B - Oracle Cloud Always Free VM (details)
+Create an account at oracle.com/cloud/free, then Compute -> Instances -> Create instance: image **Ubuntu 22.04**, shape
+**VM.Standard.A1.Flex** (Ampere ARM) with 2 OCPU / 12 GB RAM (the free allowance is up to 4 OCPU / 24 GB in total).
+Download the SSH key it offers. In the instance's subnet **Security List**, add ingress rules for TCP **80** and **443**,
+and on the VM also open them in the OS firewall:
+```bash
+sudo iptables -I INPUT -p tcp --dport 80 -j ACCEPT && sudo iptables -I INPUT -p tcp --dport 443 -j ACCEPT
+```
+The images used here (PostgreSQL, Redis, Kafka, Caddy, Temurin JDK/JRE, Maven, Node, nginx) are published for ARM as well
+as Intel, so the stack should run unchanged - this has not been tested on an ARM machine yet. Then continue with "Server steps" below.
+
+# Server steps (options B, C, D)
 
 The whole stack (PostgreSQL, Redis, Kafka, API, web app, HTTPS proxy) runs on **one Linux VM** with Docker.
 Kafka and the JVM make it too heavy for free "app platform" tiers, so a small VM is the realistic option.
