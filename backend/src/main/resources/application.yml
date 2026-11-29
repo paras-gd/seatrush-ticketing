@@ -10,6 +10,9 @@ server:
 spring:
   application:
     name: ticketing-platform
+  config:
+    # when started with "mvnw spring-boot:run" from backend/, pick up the project's .env (secrets, DB password)
+    import: optional:file:../.env[.properties]
   threads:
     virtual:
       enabled: true
@@ -20,7 +23,7 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/ticketing}
     username: ${DB_USER:ticketing}
-    password: ${DB_PASSWORD:ticketing}
+    password: ${DB_PASSWORD:${POSTGRES_PASSWORD:ticketing}}
     hikari:
       maximum-pool-size: ${DB_POOL:40}
       connection-timeout: 10000
@@ -31,7 +34,7 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: 6379
   kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:29092}
     producer:
       acks: all
       properties:

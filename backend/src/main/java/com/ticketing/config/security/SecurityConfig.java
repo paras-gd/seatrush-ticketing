@@ -42,6 +42,9 @@ public class SecurityConfig {
                                 "/swagger-ui.html").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/events", "/api/events/*", "/api/events/*/seats",
                                 "/api/events/*/stream").permitAll()
+                        // the React app's files and page routes (served by Spring Boot in single-process mode)
+                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/favicon.ico", "/favicon.svg",
+                                "/events/*", "/login", "/tickets", "/organiser", "/admin").permitAll()
                         .requestMatchers("/api/organiser/**").hasAnyRole("ORGANISER", "ADMIN")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())

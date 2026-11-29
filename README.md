@@ -5,7 +5,25 @@ Team Exception Handlers · Group 3Q34
 A ticketing backend + web UI designed around one guarantee: **a seat can never be sold twice**, even when
 thousands of people click on it in the same instant.
 
-## Run it
+## Run it with Spring Boot (no Docker for the app)
+
+Infrastructure (PostgreSQL, Redis, Kafka) still runs in Docker; the application runs as a plain Spring Boot process and serves the web UI itself.
+
+Requirements: Docker Desktop, Node.js, **Java 21** (Spring Boot 3 does not run on Java 8/11).
+
+```bat
+run-local.bat
+```
+or manually:
+```bash
+docker compose up -d postgres redis kafka
+cd frontend && npm install && npm run build && cd ..
+xcopy /E /I /Y frontend\dist backend\src\main\resources\static      # Windows (use cp -r on Mac/Linux)
+cd backend && mvnw spring-boot:run                                      # ./mvnw on Mac/Linux
+```
+Open http://localhost:8080 (demo logins as below). The backend reads secrets from the project's `.env` automatically.
+
+## Run it with Docker (everything in containers)
 
 Only Docker Desktop is required (Java and Node are used *inside* the build containers).
 

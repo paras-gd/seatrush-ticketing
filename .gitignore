@@ -3,3 +3,5 @@ dist
 .env
 *.log
 target
+backend/src/main/resources/static/
+.tools/
