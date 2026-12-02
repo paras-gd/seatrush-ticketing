@@ -11,23 +11,23 @@ function Nav() {
   const { user, logout } = useAuth()
   const nav = useNavigate()
   return (
-    <header className="nav">
-      <div className="nav-inner">
-        <Link to="/" className="brand"><span className="logo">🎟️</span> SeatRush</Link>
-        <nav className="links">
+    <header className="site-header">
+      <div className="site-header__inner">
+        <Link to="/" className="brand"><span className="brand-mark" aria-hidden="true" />SeatRush</Link>
+        <nav className="site-nav" aria-label="Main">
           <NavLink to="/" end>Events</NavLink>
           {user && <NavLink to="/tickets">My tickets</NavLink>}
           {user && (user.role === 'ORGANISER' || user.role === 'ADMIN') && <NavLink to="/organiser">Organiser</NavLink>}
           {user && user.role === 'ADMIN' && <NavLink to="/admin">Admin</NavLink>}
         </nav>
-        <div className="nav-right">
+        <div className="site-user">
           {user ? (
             <>
-              <span className="who">{user.name} <em>{user.role.toLowerCase()}</em></span>
-              <button className="btn ghost sm" onClick={() => { logout(); nav('/') }}>Log out</button>
+              <span>{user.name}</span>
+              <button className="btn btn-secondary btn-sm" onClick={() => { logout(); nav('/') }}>Log out</button>
             </>
           ) : (
-            <Link to="/login" className="btn sm">Log in</Link>
+            <Link to="/login" className="btn btn-secondary btn-sm">Log in</Link>
           )}
         </div>
       </div>
@@ -46,8 +46,9 @@ function RequireAuth({ children, organiser, admin }: { children: JSX.Element; or
 export default function App() {
   return (
     <>
+      <a href="#main" className="skip">Skip to content</a>
       <Nav />
-      <main className="container">
+      <main id="main" className="container">
         <Routes>
           <Route path="/" element={<Events />} />
           <Route path="/events/:id" element={<EventDetail />} />

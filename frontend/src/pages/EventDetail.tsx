@@ -2,9 +2,25 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError, EventInfo, Hold, Seat, WrStatus, getToken, money, uuid } from '../api'
 import { useAuth } from '../auth'
+import { reasonText, whenOf } from '../format'
 import SeatMap from '../components/SeatMap'
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+function Leaders({ rows }: { rows: { id: string; label: string; note: string; price: number }[] }) {
+  return (
+    <ul className="leaders">
+      {rows.map(r => (
+        <li key={r.id}>
+          <span>{r.label} <em>{r.note}</em></span>
+          <span className="dots" aria-hidden="true" />
+          <b>{money(r.price)}</b>
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 export default function EventDetail() {
   const { id } = useParams()
@@ -17,10 +33,12 @@ export default function EventDetail() {
   const [hold, setHold] = useState<Hold | null>(null)
   const [deadline, setDeadline] = useState(0)
   const [left, setLeft] = useState(0)
+  const [holdTotal, setHoldTotal] = useState(1)
   const [wr, setWr] = useState<WrStatus | null>(null)
   const [msg, setMsg] = useState<{ kind: 'err' | 'ok'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [declined, setDeclined] = useState(false)
+  const [torn, setTorn] = useState(false)
   const idemKey = useRef('')
 
   const loadSeats = useCallback(() => api<Seat[]>(`/events/${id}/seats`).then(setSeats).catch(() => {}), [id])
@@ -83,6 +101,7 @@ export default function EventDetail() {
     if (h) {
       setDeadline(Date.now() + h.secondsLeft * 1000)
       setLeft(h.secondsLeft)
+      setHoldTotal(Math.max(h.secondsLeft, 1))
       if (!idemKey.current) idemKey.current = uuid()
     } else {
       idemKey.current = ''
@@ -114,7 +133,7 @@ export default function EventDetail() {
       if (s === 0) {
         clearInterval(t)
         adopt(null)
-        setMsg({ kind: 'err', text: 'Your hold expired and the seats were released.' })
+        setMsg({ kind: 'err', text: 'Your hold ran out and the seats were released.' })
         loadSeats()
       }
     }, 500)
@@ -156,7 +175,7 @@ export default function EventDetail() {
       if (e instanceof ApiError && e.code === 'SEATS_UNAVAILABLE') {
         const gone = new Set<string>(e.data?.seatIds ?? [])
         setSelected(prev => new Set([...prev].filter(x => !gone.has(x))))
-        setMsg({ kind: 'err', text: 'Someone just grabbed some of those seats. Pick again!' })
+        setMsg({ kind: 'err', text: 'Someone just took some of those seats. Choose others.' })
         loadSeats()
       } else setMsg({ kind: 'err', text: e.message })
     } finally { setBusy(false) }
@@ -179,42 +198,49 @@ export default function EventDetail() {
         body: { holdId: hold.id, paymentToken: declined ? 'tok_fail' : 'tok_visa' },
         headers: { 'Idempotency-Key': idemKey.current },
       })
-      if (r.status === 'CONFIRMED') { nav('/tickets') }
-      else {
-        adopt(null)
-        setMsg({ kind: 'err', text: `Payment failed (${r.reason}). Your seats were released — nothing was charged.` })
-        loadSeats()
+      if (r.status === 'CONFIRMED') {
+        // the stub tears off, then we land on the tickets
+        if (reducedMotion()) { nav('/tickets'); return }
+        setTorn(true)
+        setTimeout(() => nav('/tickets'), 800)
+        return
       }
+      adopt(null)
+      setMsg({ kind: 'err', text: `Payment failed because ${reasonText(r.reason)}. Your seats were released and you were not charged.` })
+      loadSeats()
     } catch (e: any) {
       setMsg({ kind: 'err', text: e.message })
       if (e instanceof ApiError && ['HOLD_EXPIRED', 'HOLD_NOT_ACTIVE', 'HOLD_INVALID'].includes(e.code)) { adopt(null); loadSeats() }
     } finally { setBusy(false) }
   }
 
-  if (!event) return <p className="muted">{msg ? msg.text : 'Loading…'}</p>
+  if (!event) return <p className="muted">{msg ? msg.text : 'Loading event…'}</p>
+
+  const urgent = left < 60
 
   return (
     <>
-      <Link to="/" className="back">← All events</Link>
+      <Link to="/" className="back">All events</Link>
       <div className="detail-head">
         <div>
           <h1>{event.name}</h1>
-          <p className="muted">{event.venue} · {new Date(event.startsAt).toLocaleString()}</p>
-          {event.description && <p>{event.description}</p>}
+          {event.description && <p className="desc">{event.description}</p>}
         </div>
-        <div className="pill-row">
-          {event.waitingRoom && <span className="tag">Virtual queue</span>}
-          <span className="tag alt">{event.availableSeats} seats left</span>
-        </div>
+        <dl className="facts">
+          <div><dt>Venue</dt><dd>{event.venue}</dd></div>
+          <div><dt>When</dt><dd>{whenOf(event.startsAt)}</dd></div>
+          <div><dt>Seats left</dt><dd>{event.availableSeats} of {event.totalSeats}</dd></div>
+        </dl>
       </div>
 
-      {msg && <div className={`alert ${msg.kind}`}>{msg.text}</div>}
+      {msg && <div className={`note note-${msg.kind}`} role="status"><p>{msg.text}</p></div>}
 
       <div className="booking">
-        <div className="card map-card">
+        <div className="plan">
           {!user && (
             <div className="gate">
-              <p>Log in to pick your seats.</p>
+              <h2>Log in to choose seats</h2>
+              <p className="muted">You can look at the plan now. You need an account to hold seats.</p>
               <Link className="btn" to="/login">Log in</Link>
             </div>
           )}
@@ -222,62 +248,72 @@ export default function EventDetail() {
             <div className="gate">
               {wr.state === 'WAITING' ? (
                 <>
-                  <h3>You're in the queue</h3>
-                  <div className="big">{wr.position ? `#${wr.position}` : '…'}</div>
-                  <p className="muted">{wr.queueSize} waiting · you'll be let in automatically. Keep this tab open.</p>
-                  <button className="btn ghost sm" onClick={leaveQueue}>Leave queue</button>
+                  <h2>You're in the queue</h2>
+                  <div className="queue-pos">
+                    <b>{wr.position ?? '…'}</b>
+                    <span className="muted">{wr.position ? 'in line' : 'finding your place'}</span>
+                  </div>
+                  <p className="muted">{wr.queueSize} {wr.queueSize === 1 ? 'person is' : 'people are'} waiting. You'll be let in automatically, so keep this tab open.</p>
+                  <button className="btn btn-secondary btn-sm" onClick={leaveQueue}>Leave queue</button>
                 </>
               ) : (
                 <>
-                  <h3>High demand — virtual waiting room</h3>
-                  <p className="muted">To keep things fair, buyers are admitted in small batches.</p>
+                  <h2>This event opens with a waiting room</h2>
+                  <p className="muted">Buyers are let in a batch at a time so everyone gets a fair go at the seats. Join the queue to start.</p>
                   <button className="btn" disabled={busy} onClick={joinQueue}>Join the queue</button>
                 </>
               )}
             </div>
           )}
           {user && event.waitingRoom && wr?.state === 'ADMITTED' && !hold && (
-            <div className="alert ok row-between">
-              <span>You're in! Pick your seats — admission lasts {fmt(wr.secondsLeft)}.</span>
-              <button className="btn ghost sm" onClick={leaveQueue}>Leave</button>
+            <div className="note note-ok">
+              <p>You're in. Choose your seats within {fmt(wr.secondsLeft)}.</p>
+              <button className="btn btn-quiet btn-sm" onClick={leaveQueue}>Leave queue</button>
             </div>
           )}
           <SeatMap seats={seats} selected={selected} mine={mine} disabled={!canPick} onToggle={toggle} />
         </div>
 
-        <aside className="card side">
+        <aside className={`stub ${torn ? 'is-torn' : ''}`} aria-label={hold ? 'Checkout' : 'Your seats'}>
           {!hold ? (
             <>
-              <h3>Your selection</h3>
-              {selectedSeats.length === 0 && <p className="muted">Click seats on the map. Up to 6 per order.</p>}
-              <ul className="lines">
-                {selectedSeats.map(s => (
-                  <li key={s.id}><span>{s.rowLabel}{s.seatNumber} <em>{s.section}</em></span><b>{money(s.priceCents)}</b></li>
-                ))}
-              </ul>
-              <div className="total"><span>Total</span><b>{money(selTotal)}</b></div>
-              <button className="btn block" disabled={!canPick || selected.size === 0 || busy} onClick={placeHold}>
-                {busy ? 'Holding…' : 'Hold these seats'}
-              </button>
-              <p className="muted small">Seats are held for a few minutes while you check out.</p>
+              <div className="stub-top cut-b">
+                <h2>Your seats</h2>
+                {selectedSeats.length === 0
+                  ? <p className="muted">Choose up to 6 seats on the plan.</p>
+                  : <Leaders rows={selectedSeats.map(s => ({ id: s.id, label: `${s.rowLabel}${s.seatNumber}`, note: s.section, price: s.priceCents }))} />}
+              </div>
+              <div className="stub-bottom cut-t">
+                <div className="total-line"><span>Total</span><b>{money(selTotal)}</b></div>
+                <div className="stack">
+                  <button className="btn btn-block" disabled={!canPick || selected.size === 0 || busy} onClick={placeHold}>
+                    {busy ? 'Holding…' : 'Hold seats'}
+                  </button>
+                </div>
+                <p className="muted small" style={{ marginTop: 12 }}>Held seats are yours while you pay, then go back on sale if time runs out.</p>
+              </div>
             </>
           ) : (
             <>
-              <h3>Checkout</h3>
-              <div className={`timer ${left < 60 ? 'urgent' : ''}`}>⏱ {fmt(left)} left</div>
-              <ul className="lines">
-                {hold.seats.map(s => (
-                  <li key={s.id}><span>{s.rowLabel}{s.seatNumber} <em>{s.section}</em></span><b>{money(s.priceCents)}</b></li>
-                ))}
-              </ul>
-              <div className="total"><span>Total</span><b>{money(hold.totalCents)}</b></div>
-              <label className="check">
-                <input type="checkbox" checked={declined} onChange={e => setDeclined(e.target.checked)} />
-                Simulate a declined card (tests the rollback)
-              </label>
-              <button className="btn block" disabled={busy} onClick={pay}>{busy ? 'Processing…' : `Pay ${money(hold.totalCents)}`}</button>
-              <button className="btn ghost block" disabled={busy} onClick={releaseHold}>Release seats</button>
-              <p className="muted small">Double-clicking is safe — payments use an idempotency key.</p>
+              <div className="stub-top cut-b">
+                <h2>Pay for your seats</h2>
+                <div className={`countdown ${urgent ? 'is-urgent' : ''}`} role="timer" aria-label={`${fmt(left)} left to pay`}>{fmt(left)}</div>
+                <span className="countdown-cap">left to pay</span>
+                <div className={`drain ${urgent ? 'is-urgent' : ''}`} aria-hidden="true"><div style={{ width: `${Math.min(100, (left / holdTotal) * 100)}%` }} /></div>
+                <Leaders rows={hold.seats.map(s => ({ id: s.id, label: `${s.rowLabel}${s.seatNumber}`, note: s.section, price: s.priceCents }))} />
+              </div>
+              <div className="stub-bottom cut-t">
+                <div className="total-line"><span>Total</span><b>{money(hold.totalCents)}</b></div>
+                <label className="check">
+                  <input type="checkbox" checked={declined} onChange={e => setDeclined(e.target.checked)} />
+                  Test mode: decline this card
+                </label>
+                <div className="stack">
+                  <button className="btn btn-block" disabled={busy} onClick={pay}>{busy ? 'Paying…' : `Pay ${money(hold.totalCents)}`}</button>
+                  <button className="btn btn-secondary btn-block" disabled={busy} onClick={releaseHold}>Release seats</button>
+                </div>
+                <p className="muted small" style={{ marginTop: 12 }}>Pressing Pay twice won't charge you twice.</p>
+              </div>
             </>
           )}
         </aside>

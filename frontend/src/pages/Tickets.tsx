@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, getToken, money } from '../api'
+import { reasonText, whenOf } from '../format'
 
 type Ticket = { id: string; code: string; usedAt?: string | null; rowLabel: string; seatNumber: number; section: string }
 type Booking = {
@@ -9,7 +10,7 @@ type Booking = {
 }
 type Notice = { id: string; subject: string; body: string; createdAt: string }
 
-function Qr({ id }: { id: string }) {
+function Qr({ id, label }: { id: string; label: string }) {
   const [src, setSrc] = useState('')
   useEffect(() => {
     let url = ''
@@ -19,7 +20,7 @@ function Qr({ id }: { id: string }) {
       .catch(() => {})
     return () => { if (url) URL.revokeObjectURL(url) }
   }, [id])
-  return src ? <img className="qr" src={src} alt="Ticket QR code" /> : <div className="qr ph" />
+  return src ? <img className="qr" src={src} alt={label} /> : <div className="qr ph" aria-hidden="true" />
 }
 
 export default function Tickets() {
@@ -40,59 +41,70 @@ export default function Tickets() {
   const failed = bookings?.filter(b => b.status === 'FAILED') ?? []
 
   return (
-    <div className="tickets-layout">
-      <section>
-        <h1>My tickets</h1>
-        {!bookings && <p className="muted">Loading…</p>}
-        {bookings && confirmed.length === 0 && (
-          <div className="card empty">No tickets yet. <Link to="/">Find an event →</Link></div>
-        )}
-        {confirmed.map(b => (
-          <div key={b.id} className="card booking-card">
-            <div className="bk-head">
-              <div>
-                <h3>{b.eventName}</h3>
-                <p className="muted">{b.venue} · {new Date(b.startsAt).toLocaleString()}</p>
-              </div>
-              <b>{money(b.totalCents)}</b>
+    <>
+      <div className="page-head"><h1>My tickets</h1></div>
+      <div className="tickets-layout">
+        <section aria-label="Tickets">
+          {!bookings && <p className="muted">Loading your tickets…</p>}
+          {bookings && confirmed.length === 0 && (
+            <div className="empty">
+              <p><b>You don't have any tickets yet.</b></p>
+              <p className="muted">Pick an event and hold some seats to get started.</p>
+              <Link className="btn btn-sm" to="/">See what's on</Link>
             </div>
-            <div className="ticket-list">
-              {b.tickets.map(t => (
-                <div className="ticket" key={t.id}>
-                  <Qr id={t.id} />
-                  <div>
-                    <div className="seat-big">{t.rowLabel}{t.seatNumber}</div>
-                    <div className="muted small">{t.section} {t.usedAt && <span className="badge used">Checked in</span>}</div>
-                    <code>{t.code}</code>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        ))}
-        {failed.length > 0 && (
-          <>
-            <h3 className="muted">Failed attempts</h3>
-            {failed.map(b => (
-              <div key={b.id} className="card failed">
-                {b.eventName} · {money(b.totalCents)} · {b.failureReason} — seats were released, nothing charged.
-              </div>
-            ))}
-          </>
-        )}
-      </section>
+          )}
 
-      <aside>
-        <h2>Notifications</h2>
-        {notices.length === 0 && <p className="muted">Nothing yet.</p>}
-        {notices.map(n => (
-          <div key={n.id} className="card notice">
-            <b>{n.subject}</b>
-            <p>{n.body}</p>
-            <span className="muted small">{new Date(n.createdAt).toLocaleString()}</span>
-          </div>
-        ))}
-      </aside>
-    </div>
+          {confirmed.map(b => (
+            <div key={b.id} className="booking-group">
+              <h2>{b.eventName}</h2>
+              <p>{b.venue}, {whenOf(b.startsAt)}. Paid {money(b.totalCents)}.</p>
+              <div className="passes">
+                {b.tickets.map(t => (
+                  <div className={`pass ${t.usedAt ? 'is-used' : ''}`} key={t.id}>
+                    <div className="pass-main cut-r">
+                      <p className="pass-event">Admit one</p>
+                      <p className="pass-seat">{t.rowLabel}{t.seatNumber}</p>
+                      <p className="pass-section">{t.section} seat</p>
+                      <p className="pass-code">{t.code}</p>
+                    </div>
+                    <div className="pass-stub cut-l">
+                      <Qr id={t.id} label={`QR code for seat ${t.rowLabel}${t.seatNumber}`} />
+                    </div>
+                    {t.usedAt && <span className="stamp">Checked in</span>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+
+          {failed.length > 0 && (
+            <>
+              <h3>Payments that didn't go through</h3>
+              <ul className="failed-list">
+                {failed.map(b => (
+                  <li key={b.id}>
+                    {b.eventName}, {money(b.totalCents)}: {reasonText(b.failureReason)}. The seats were released and you were not charged.
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+
+        <aside aria-label="Messages">
+          <h2>Messages</h2>
+          {notices.length === 0 && <p className="muted">Nothing yet. Booking confirmations will show up here.</p>}
+          <ul className="notices">
+            {notices.map(n => (
+              <li key={n.id}>
+                <b>{n.subject}</b>
+                <p>{n.body}</p>
+                <span className="muted small">{new Date(n.createdAt).toLocaleString()}</span>
+              </li>
+            ))}
+          </ul>
+        </aside>
+      </div>
+    </>
   )
 }
