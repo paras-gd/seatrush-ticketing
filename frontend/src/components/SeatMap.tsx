@@ -63,7 +63,7 @@ export default function SeatMap({ seats, selected, mine, disabled, onToggle }: P
     <div>
       <div className="plan-scroll">
         <div className="plan-stage">Stage</div>
-        <div className="plan-rows">{body}</div>
+        <div className="plan-rows" style={{ ['--cols' as any]: Math.max(...[...rows.values()].map(r => r.length), 1) }}>{body}</div>
       </div>
       <ul className="legend" aria-label="Seat key">
         <li><i className="seat" aria-hidden="true" /> Open</li>
